@@ -72,6 +72,21 @@ MODELLA/
 
 ## 🚀 Running Locally
 
+Create a `.env.local` file in the project root:
+
+```bash
+MONGODB_URI=your-mongodb-connection-string
+SESSION_SECRET=random-string-of-at-least-32-characters
+```
+
+Generate a value for `SESSION_SECRET` with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Then run:
+
 ```bash
 npm install
 npm run dev

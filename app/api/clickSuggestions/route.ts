@@ -4,12 +4,11 @@ import {
   getUserClicks,
 } from "@/services/server/clickSuggestions";
 
-import { cookies } from "next/headers";
+import { getSessionUserId } from "@/services/server/auth";
 
 export async function GET(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
@@ -32,8 +31,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
 
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(

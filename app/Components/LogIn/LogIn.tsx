@@ -7,14 +7,20 @@ import Image from "next/image";
 import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
-  User,
 } from "firebase/auth";
 import { useUserStore } from "@/store/userStore";
 import { useMutation } from "@tanstack/react-query";
 import styles from "./Login.module.css";
 import { FormData } from "../../../types/userTypes";
 import { auth } from "@/app/firebase/config";
+import { createSession, SessionUser } from "@/services/client/auth";
 import { useGoogleAuth } from "@/services/server/useGoogleAuth";
+
+const INVALID_LOGIN_CODES = [
+  "auth/invalid-credential",
+  "auth/user-not-found",
+  "auth/wrong-password",
+];
 
 export default function LoginForm() {
   const { register, handleSubmit, getValues } = useForm<FormData>();
@@ -37,56 +43,26 @@ export default function LoginForm() {
    * Email/password login mutation.
    * Google login is NOT handled here anymore (only in useGoogleAuth).
    */
-  const loginMutation = useMutation<
-    { firebaseUser: User; dbUser: any },
-    any,
-    FormData
-  >({
+  const loginMutation = useMutation<SessionUser, any, FormData>({
     mutationFn: async (data) => {
-      // 1. Check user exists in DB
-      const res = await fetch(`/api/user?email=${data.email}`);
-      const dbData = await res.json();
-      if (!dbData.exists)
-        throw new Error("User not found. Please register first.");
-
-      // 2. Firebase sign in with email/password
+      // 1. Firebase checks the password
       const userCredential = await signInWithEmailAndPassword(
         auth,
-        data.email!,
-        data.password!
+        data.email,
+        data.password
       );
 
-      const dbUser = dbData.user;
-      return { firebaseUser: userCredential.user, dbUser };
+      // 2. The server verifies the Firebase token and opens a session
+      const { user } = await createSession(userCredential.user);
+      return user;
     },
 
-    onSuccess: async ({ firebaseUser, dbUser }) => {
+    onSuccess: ({ id, ...user }) => {
       // 3. Store user in Zustand
-      setUser({
-        name: dbUser?.name ?? null,
-        email: firebaseUser.email ?? null,
-        profileImage: dbUser?.profileImage ?? firebaseUser.photoURL ?? null,
-        gender: (dbUser?.gender as "male" | "female" | null) ?? null,
-      });
+      setUser(user);
+      setUserId(id);
 
-      if (dbUser?.id) {
-        setUserId(dbUser.id);
-      }
-
-      // 4. Set auth cookie on server
-      const idToken = await firebaseUser.getIdToken();
-      const cookieRes = await fetch("/api/auth/set-cookie", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ idToken }),
-      });
-      if (!cookieRes.ok) {
-        throw new Error("Failed to set authentication cookie.");
-      }
-
-      // 5. Redirect logic for email/password login
+      // 4. Redirect logic for email/password login
       const redirectLookId = localStorage.getItem("redirectLookId");
       if (redirectLookId) {
         localStorage.removeItem("redirectLookId");
@@ -98,7 +74,11 @@ export default function LoginForm() {
 
     onError: (err: any) => {
       console.error(err);
-      setErrorMessage(err.message || "Login failed");
+      setErrorMessage(
+        INVALID_LOGIN_CODES.includes(err?.code)
+          ? "Incorrect email or password."
+          : err?.message || "Login failed"
+      );
     },
   });
 

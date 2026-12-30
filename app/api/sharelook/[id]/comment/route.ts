@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { shareLooksCollection } from "@/services/server/shareLook";
 import { usersCollection } from "@/services/server/users";
-import { cookies } from "next/headers";
+import { getSessionUserId } from "@/services/server/auth";
 import { ObjectId } from "mongodb";
 
 export async function POST(
@@ -9,8 +9,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
@@ -22,7 +21,7 @@ export async function POST(
     const { id } = await context.params;
     const { text } = await req.json();
 
-    if (!text || !text.trim()) {
+    if (typeof text !== "string" || !text.trim()) {
       return NextResponse.json(
         { error: "Missing text" },
         { status: 400 }
@@ -70,6 +69,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getSessionUserId();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await context.params;
     const collection = await shareLooksCollection();
 

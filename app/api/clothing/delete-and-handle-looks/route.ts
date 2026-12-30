@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import { deleteClothing } from "@/services/server/clothing";
 import { looksCollection } from "@/services/server/looks";
-import { cookies } from "next/headers";
+import { getSessionUserId } from "@/services/server/auth";
 
 
 export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
@@ -16,17 +16,22 @@ export async function POST(req: Request) {
       );
     }
     const body = await req.json();
-    const clothingId: string = body?.clothingId;
+    const clothingId: unknown = body?.clothingId;
     const actionPerLook: Array<{
       lookId: string;
       action: "update" | "delete";
     }> = body?.actionPerLook ?? [];
 
-    if (!clothingId) {
+    if (typeof clothingId !== "string" || !ObjectId.isValid(clothingId)) {
       return NextResponse.json(
-        { message: "Missing clothingId" },
+        { message: "Missing or invalid clothingId" },
         { status: 400 }
       );
+    }
+
+    const deleted = await deleteClothing(clothingId, userId);
+    if (deleted.deletedCount === 0) {
+      return NextResponse.json({ message: "Item not found" }, { status: 404 });
     }
 
     const looksCol = await looksCollection();
@@ -39,9 +44,9 @@ export async function POST(req: Request) {
 
     for (const entry of actionPerLook) {
       const { lookId, action } = entry;
-      if (!lookId) continue;
+      if (typeof lookId !== "string" || !lookId) continue;
 
-      const existing = await looksCol.findOne({ _id: lookId });
+      const existing = await looksCol.findOne({ _id: lookId, userId });
       if (!existing) {
         results.notFoundLooks.push(lookId);
         continue;
@@ -49,17 +54,15 @@ export async function POST(req: Request) {
 
       if (action === "update") {
         await looksCol.updateOne(
-          { _id: lookId },
+          { _id: lookId, userId },
           { $pull: { items: { _id: clothingId } } }
         );
         results.updatedLooks.push(lookId);
       } else if (action === "delete") {
-        await looksCol.deleteOne({ _id: lookId });
+        await looksCol.deleteOne({ _id: lookId, userId });
         results.deletedLooks.push(lookId);
       }
     }
-
-    await deleteClothing(clothingId);
 
     return NextResponse.json({
       success: true,
@@ -76,8 +79,7 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
-  const cookieStore = await cookies();
-  const userId = cookieStore.get("userId")?.value;
+  const userId = await getSessionUserId();
 
   if (!userId) {
     return NextResponse.json(
@@ -96,7 +98,7 @@ export async function GET(req: Request) {
   const col = await looksCollection();
 
   const relatedLooks = await col
-    .find({ "items._id": clothingId })
+    .find({ userId, "items._id": clothingId })
     .toArray();
 
   const looks = relatedLooks.map((look) => ({

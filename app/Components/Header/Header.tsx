@@ -9,6 +9,7 @@ import close from "../../../public/remove.png";
 import { useUserStore } from "@/store/userStore";
 import { signOutUser } from "@/app/firebase/authActions";
 import { useRouter, usePathname } from "next/navigation";
+import { useToast } from "../Toast/ToastProvider";
 
 export default function Header() {
   const navLinks = [
@@ -26,15 +27,21 @@ export default function Header() {
   const user = useUserStore((state) => state.user);
   const router = useRouter();
   const pathname = usePathname();
+  const { showToast } = useToast();
 
   const toggleMenu = () => setIsOpen(!isOpen);
   const toggleProfile = () => setProfileOpen(!profileOpen);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const ok = confirm("Are you sure you want to log out?");
     if (ok) {
-      signOutUser();
-      router.push("/welcome");
+      try {
+        await signOutUser();
+        router.push("/welcome");
+      } catch (err) {
+        console.error(err);
+        showToast("Logout failed. Please try again.", "error");
+      }
     }
   };
 

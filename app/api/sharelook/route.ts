@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSessionUserId } from "@/services/server/auth";
 import { ObjectId } from "mongodb";
 import { shareLooksCollection } from "@/services/server/shareLook";
 import { looksCollection } from "@/services/server/looks";
@@ -8,15 +8,14 @@ import { ShareLookType } from "@/types/shareLookType";
 
 export async function POST(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { lookId } = await req.json();
-    if (!lookId) {
+    if (typeof lookId !== "string" || !lookId) {
       return NextResponse.json({ error: "Missing lookId" }, { status: 400 });
     }
 
@@ -27,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Look not found" }, { status: 404 });
     }
 
-    if (originalLook.userId && originalLook.userId !== userId) {
+    if (originalLook.userId !== userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -65,8 +64,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

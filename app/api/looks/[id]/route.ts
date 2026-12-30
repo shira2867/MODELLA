@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { looksCollection } from "@/services/server/looks";
+import { getSessionUserId } from "@/services/server/auth";
 import { RouteContext } from "@/types/types";
 
 export async function GET(
   req: NextRequest,
   context: RouteContext
 ) {
-  const userId = req.cookies.get("userId")?.value;
+  const userId = await getSessionUserId();
 
   if (!userId) {
     return NextResponse.json(
@@ -48,7 +49,7 @@ export async function DELETE(
   req: NextRequest,
   context: RouteContext
 ) {
-  const userId = req.cookies.get("userId")?.value;
+  const userId = await getSessionUserId();
 
   if (!userId) {
     return NextResponse.json(
@@ -62,7 +63,7 @@ export async function DELETE(
   try {
     const col = await looksCollection();
 
-    const result = await col.deleteOne({ _id: id });
+    const result = await col.deleteOne({ _id: id, userId });
 
     if (result.deletedCount === 0) {
       return NextResponse.json(

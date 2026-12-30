@@ -24,22 +24,23 @@ export async function getChecklistItems(userId: string) {
 
 export async function updateChecklistItem(
   id: string,
+  userId: string,
   updatedData: { text?: string; completed?: boolean }
 ) {
   const db = await getDb();
   const collection = db.collection("checkList");
 
   const result = await collection.updateOne(
-    { _id: new ObjectId(id) },
+    { _id: new ObjectId(id), userId },
     { $set: { ...updatedData, updatedAt: new Date() } }
   );
   return result;
 }
 
-export async function deleteChecklistItem(id: string) {
+export async function deleteChecklistItem(id: string, userId: string) {
   const db = await getDb();
   const collection = db.collection("checkList");
 
-  const result = await collection.deleteOne({ _id: new ObjectId(id) });
+  const result = await collection.deleteOne({ _id: new ObjectId(id), userId });
   return result;
 }

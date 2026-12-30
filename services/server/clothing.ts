@@ -17,21 +17,25 @@ export async function getAllClothingItem(userId: string) {
   return items;
 }
 
-export async function updateClothing(id: string, updatedData: any) {
+export async function updateClothing(
+  id: string,
+  userId: string,
+  updatedData: any
+) {
   const db = await getDb();
   const collection = db.collection("clothes");
 
   const result = await collection.updateOne(
-    { _id: new ObjectId(id) },
+    { _id: new ObjectId(id), userId },
     { $set: updatedData }
   );
   return result;
 }
 
-export async function deleteClothing(id: string) {
+export async function deleteClothing(id: string, userId: string) {
   const db = await getDb();
   const collection = db.collection("clothes");
 
-  const result = await collection.deleteOne({ _id: new ObjectId(id) });
+  const result = await collection.deleteOne({ _id: new ObjectId(id), userId });
   return result;
 }

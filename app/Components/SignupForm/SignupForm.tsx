@@ -9,8 +9,8 @@ import { createUserWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/app/firebase/config";
 import { useUserStore } from "@/store/userStore";
 import { useToast } from "../Toast/ToastProvider";
-import { useMutation } from "@tanstack/react-query";
 import { FormData } from "@/types/userTypes";
+import { createSession } from "@/services/client/auth";
 import { useGoogleAuth } from "@/services/server/useGoogleAuth";
 import styles from "./SignupForm.module.css";
 
@@ -18,49 +18,20 @@ export default function SignupForm() {
   const { register, handleSubmit } = useForm<FormData>();
   const router = useRouter();
   const setUserStore = useUserStore((state) => state.setUser);
+  const setUserId = useUserStore((state) => state.setUserId);
   const { showToast } = useToast();
 
   const { signInWithGoogle, isLoading: isGoogleLoading } = useGoogleAuth();
 
-  const registerUserMutation = useMutation({
-    mutationFn: async (payload: any) => {
-      const res = await fetch("/api/user/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      return res.json();
-    },
-    onSuccess: (data, variables) => {
-      setUserStore({
-        name: variables.name || "",
-        email: variables.email || null,
-        profileImage: variables.profileImage ?? null,
-        gender: null,
-      });
-
-      if (data.message === "User updated") {
-        showToast("You need to login", "info");
-        router.push("/login");
-      } else {
-        router.push("/complete-profile");
-      }
-    },
-    onError: (error: any) => {
-      showToast(error.message || "Error creating account", "error");
-    },
-  });
-
   const onSubmit = async (data: FormData) => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const firebaseUser = userCredential.user;
+      const { user } = await createSession(userCredential.user);
+      const { id, ...profile } = user;
 
-      registerUserMutation.mutate({
-        email: firebaseUser.email,
-        password: data.password,
-        createdAt: new Date(),
-      });
+      setUserStore(profile);
+      setUserId(id);
+      router.push("/complete-profile");
     } catch (error: any) {
       if (error.code === "auth/email-already-in-use") {
         showToast("The email is already registered. Please log in instead.", "error");

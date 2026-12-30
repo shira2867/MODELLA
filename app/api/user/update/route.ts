@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSessionUserId } from "@/services/server/auth";
 import { usersCollection } from "@/services/server/users";
 import { ObjectId } from "mongodb";
 
 export async function PUT(req: Request) {
   try {
-const cookieStore = await cookies();
-const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -19,9 +18,9 @@ const userId = cookieStore.get("userId")?.value;
       { _id: new ObjectId(userId) },
       {
         $set: {
-          name,
-          gender,
-          profileImage,
+          ...(name !== undefined && { name }),
+          ...(gender !== undefined && { gender }),
+          ...(profileImage !== undefined && { profileImage }),
           updatedAt: new Date(),
         },
       }

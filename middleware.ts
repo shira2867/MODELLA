@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { SESSION_COOKIE, readSessionToken } from "@/services/server/session";
 
 const PROTECTED_PATHS = [
   "/look",
@@ -20,7 +21,7 @@ const PROTECTED_PATHS = [
   "/home",
 ];
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isProtected = PROTECTED_PATHS.some((path) =>
@@ -29,12 +30,11 @@ export function middleware(req: NextRequest) {
 
   if (!isProtected) return NextResponse.next();
 
-  const authToken = req.cookies.get("authToken")?.value;
-  const userId = req.cookies.get("userId")?.value;
+  const userId = await readSessionToken(
+    req.cookies.get(SESSION_COOKIE)?.value
+  );
 
-  const isLoggedIn = Boolean(authToken || userId);
-
-  if (!isLoggedIn) {
+  if (!userId) {
     const url = req.nextUrl.clone();
     url.pathname = "/welcome";
 

@@ -16,16 +16,6 @@ interface UserStore {
   clearUser: () => void;
 }
 
-function setUserIdCookie(id: string | null) {
-  if (typeof document === "undefined") return;
-
-  if (id) {
-    document.cookie = `userId=${id}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
-  } else {
-    document.cookie = `userId=; path=/; max-age=0; SameSite=Lax`;
-  }
-}
-
 export const useUserStore = create<UserStore>()(
   persist(
     (set) => ({
@@ -33,7 +23,6 @@ export const useUserStore = create<UserStore>()(
       userId: null,
 
       setUser: (user) => {
-        console.log("ZUSTAND setUser called with:", user);
         set({ user });
       },
 
@@ -45,16 +34,12 @@ export const useUserStore = create<UserStore>()(
         } else {
           localStorage.removeItem("userId");
         }
-
-        setUserIdCookie(id);
       },
 
       clearUser: () => {
         set({ user: null, userId: null });
 
         localStorage.removeItem("userId");
-
-        setUserIdCookie(null);
       },
     }),
     {

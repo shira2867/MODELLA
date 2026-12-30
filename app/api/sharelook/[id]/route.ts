@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSessionUserId } from "@/services/server/auth";
 import { shareLooksCollection } from "@/services/server/shareLook";
 import { usersCollection } from "@/services/server/users";
 import { ObjectId } from "mongodb";
@@ -9,6 +9,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getSessionUserId();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await context.params;
     const collection = await shareLooksCollection();
     let look = await collection.findOne({ _id: id });
@@ -124,8 +129,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("userId")?.value;
+    const userId = await getSessionUserId();
 
     if (!userId) {
       return NextResponse.json(
@@ -146,7 +150,7 @@ export async function DELETE(
       );
     }
 
-    if (look.userId && look.userId !== userId) {
+    if (look.userId !== userId) {
       return NextResponse.json(
         { error: "Forbidden" },
         { status: 403 }
